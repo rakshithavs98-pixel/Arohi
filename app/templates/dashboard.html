@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AROHI — Decentralized Zero-Trust IdP Mesh</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">A</div>
+      <div class="brand-text">
+        <h1>AROHI</h1>
+        <span>Zero-Trust IdP Mesh v2.0</span>
+      </div>
+    </div>
+    <nav id="nav">
+      <div class="nav-item active" data-view="overview">Overview Dashboard</div>
+      <div class="nav-item" data-view="identities">Identity &amp; Trust Graph</div>
+      <div class="nav-item" data-view="ztna">Zero-Trust Monitoring</div>
+      <div class="nav-item" data-view="sessions">Session Management</div>
+      <div class="nav-item" data-view="ledger">Ledger Explorer</div>
+      <div class="nav-item" data-view="playground">Attack Playground</div>
+      <div class="nav-item" data-view="incidents">Security Incidents</div>
+      <div class="nav-item" data-view="developer">Developer Portal</div>
+      <div class="nav-item" data-view="settings">Settings &amp; Health</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div><span class="status-dot"></span>Local IdP Node Active</div>
+      <div style="margin-top:6px;"><a href="/docs" style="color:#06b6d4;text-decoration:none;">OpenAPI Swagger Docs
+          &rarr;</a></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <h2 id="page-title">Overview Dashboard</h2>
+      <div class="topbar-actions">
+        <button class="btn btn-cyan" onclick="quickDemoFlow()">Run Quick E2E Demo</button>
+        <button class="btn btn-ghost" onclick="refreshAll()">Refresh Data</button>
+      </div>
+    </div>
+
+    <!-- 1. OVERVIEW -->
+    <section id="view-overview" class="view active">
+      <div class="kpi-grid">
+        <div class="card">
+          <div class="kpi-lbl">Total Identities</div>
+          <div class="kpi-val text-cyan" id="m-total-id">0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-lbl">Trusted Identities</div>
+          <div class="kpi-val text-ok" id="m-trusted-id">0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-lbl">Active Sessions</div>
+          <div class="kpi-val" id="m-active-sess">0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-lbl">Revoked Sessions</div>
+          <div class="kpi-val text-violet" id="m-revoked-sess">0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-lbl">Auth Attempts</div>
+          <div class="kpi-val" id="m-auth-att">0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-lbl">Blocked Attacks</div>
+          <div class="kpi-val text-danger" id="m-blocked">0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-lbl">Avg Login Risk</div>
+          <div class="kpi-val text-warn" id="m-avg-risk">0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-lbl">Ledger Integrity</div>
+          <div class="kpi-val text-ok" id="m-ledger">-</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Authentication &amp; Risk Distribution</span></div>
+          <div id="overview-bars"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Quick Demo Console Output</span></div>
+          <pre
+            id="demo-output">Click "Run Quick E2E Demo" to register a DID, authenticate via Ed25519 challenge-response, evaluate ZTNA risk, and verify UserInfo.</pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Recent Security &amp; Audit Events</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Event</th>
+                <th>DID</th>
+                <th>IP</th>
+                <th>Risk</th>
+                <th>Decision</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="overview-events"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. IDENTITIES & TRUST GRAPH -->
+    <section id="view-identities" class="view">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Register Decentralized Identity (Ed25519 DID)</span></div>
+        <div class="form-row">
+          <input id="reg-username" placeholder="Username (e.g. rakshitha)" />
+          <input id="reg-display" placeholder="Display Name (optional)" />
+          <button class="btn btn-ok" onclick="registerIdentity()">Register DID</button>
+          <button class="btn btn-violet" onclick="bindBrowserWebAuthn()">Bind TouchID / WebAuthn to Selected
+            DID</button>
+        </div>
+        <div id="reg-result" style="font-size:12px;color:#8ea1c2;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Registered Identities &amp; Dynamic Trust Scores</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>DID</th>
+                <th>Username</th>
+                <th>Key v</th>
+                <th>Status</th>
+                <th>Trust Score</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="identities-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Identity Trust Network Visualization</span>
+          <span style="font-size:12px;color:#8ea1c2;">Blue/Green = Trusted DID · Cyan = WebAuthn Device · Red =
+            Incident</span>
+        </div>
+        <svg id="trust-graph-svg" viewBox="0 0 900 300"></svg>
+        <pre id="graph-detail"
+          style="margin-top:10px;">Click any node in the trust network to inspect its live database record.</pre>
+      </div>
+    </section>
+
+    <!-- 3. ZERO-TRUST MONITORING -->
+    <section id="view-ztna" class="view">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Live Adaptive ZTNA Login Simulator</span></div>
+        <div class="form-row">
+          <input id="ztna-ip" value="192.168.1.20" placeholder="Client IP" />
+          <select id="ztna-hour">
+            <option value="14">14:00 (Normal Business Hours)</option>
+            <option value="2">02:00 (Off-Hours Window)</option>
+          </select>
+          <label><input type="checkbox" id="ztna-enc" checked /> Disk Encrypted</label>
+          <label><input type="checkbox" id="ztna-patch" checked /> OS Patched</label>
+          <label><input type="checkbox" id="ztna-root" /> Rooted/Jailbroken</label>
+          <button class="btn btn-cyan" onclick="simulateZtnLogin()">Test Login with ZTNA</button>
+        </div>
+        <pre
+          id="ztna-output">Select posture signals and click "Test Login with ZTNA" to inspect factor-by-factor risk scoring.</pre>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Recent ZTNA Policy Decisions</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Event</th>
+                <th>DID</th>
+                <th>IP</th>
+                <th>Risk Score</th>
+                <th>Decision</th>
+                <th>Factors</th>
+              </tr>
+            </thead>
+            <tbody id="ztna-events"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. SESSIONS -->
+    <section id="view-sessions" class="view">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Active &amp; Revoked Sessions (Hybrid Bloom + SQLite
+            Revocation)</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Session ID</th>
+                <th>DID</th>
+                <th>Client</th>
+                <th>IP / Device</th>
+                <th>Risk</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="sessions-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. LEDGER EXPLORER -->
+    <section id="view-ledger" class="view">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Append-Only SHA-256 Hash-Chained DID Ledger</span>
+          <button class="btn btn-ok" onclick="verifyLedgerNow()">Verify Full Hash Chain</button>
+        </div>
+        <pre id="ledger-status">Click "Verify Full Hash Chain" to recompute every SHA-256 block link.</pre>
+        <div class="table-wrap" style="margin-top:12px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Block #</th>
+                <th>Event</th>
+                <th>DID</th>
+                <th>Prev Hash</th>
+                <th>Block Hash</th>
+                <th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. ATTACK PLAYGROUND -->
+    <section id="view-playground" class="view">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Interactive Security Attack Playground (Local DEV_MODE)</span>
+          <button class="btn btn-danger" onclick="runAllAttacks()">Run All 10 Attack Scenarios</button>
+        </div>
+        <p style="color:#8ea1c2;margin-bottom:14px;">Every simulation executes against live cryptographic, ZTNA, ledger,
+          and revocation modules (never hardcoded).</p>
+        <div id="attack-grid" class="grid-3"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Latest Attack Execution Report</span></div>
+        <pre id="attack-output">Select any scenario above to execute a real security verification.</pre>
+      </div>
+    </section>
+
+    <!-- 7. SECURITY INCIDENTS -->
+    <section id="view-incidents" class="view">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Security Incident Intelligence &amp; Response</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Type</th>
+                <th>Severity</th>
+                <th>Affected DID</th>
+                <th>Status</th>
+                <th>Summary</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="incidents-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. DEVELOPER PORTAL -->
+    <section id="view-developer" class="view">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Register OAuth 2.0 / OIDC Client</span></div>
+          <div class="form-row">
+            <input id="client-name" placeholder="App Name (e.g. Campus Portal)" />
+            <input id="client-uri" placeholder="Redirect URI (http://localhost:3000/cb)" style="min-width:240px;" />
+            <button class="btn btn-cyan" onclick="registerClient()">Register Client</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Client ID</th>
+                  <th>Name</th>
+                  <th>Redirect URIs</th>
+                </tr>
+              </thead>
+              <tbody id="clients-table"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">OIDC Discovery &amp; Ed25519 JWKS</span></div>
+          <pre id="oidc-meta">Loading...</pre>
+          <pre id="jwks-meta" style="margin-top:10px;">Loading...</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. SETTINGS -->
+    <section id="view-settings" class="view">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Node Configuration &amp; Service Health</span></div>
+        <pre id="settings-json">Loading...</pre>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="/static/js/app.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,52 @@
+services:
+  traefik:
+    image: traefik:v3.1
+    container_name: zaalima-traefik
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8080:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - traefik_certs:/letsencrypt
+    networks:
+      - zaalima_mesh
+
+  idp:
+    build: .
+    container_name: zaalima-idp-core
+    environment:
+      - IDP_ISSUER=https://idp.localhost
+      - REDIS_URL=redis://redis:6379/0
+      - DB_PATH=/app/data/zaalima_idp.db
+      - SIGNING_KEY_PATH=/app/data/idp_signing_key.pem
+      - DEV_MODE=false
+      - ADMIN_API_KEY=${ADMIN_API_KEY:-change-this-admin-key}
+    volumes:
+      - idp_data:/app/data
+    depends_on:
+      - redis
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.idp.rule=Host(`idp.localhost`)"
+      - "traefik.http.routers.idp.entrypoints=websecure"
+      - "traefik.http.routers.idp.tls=true"
+      - "traefik.http.services.idp.loadbalancer.server.port=8000"
+    networks:
+      - zaalima_mesh
+
+  redis:
+    image: redis:7-alpine
+    container_name: zaalima-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    networks:
+      - zaalima_mesh
+
+volumes:
+  idp_data:
+  traefik_certs:
+
+networks:
+  zaalima_mesh:
+    driver: bridge
